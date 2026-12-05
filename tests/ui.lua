@@ -281,13 +281,13 @@ SpellRows()[1].actionButtons[1].scripts.OnClick(SpellRows()[1].actionButtons[1])
 F.Tick()
 check(#SpellRows() == 2, "Remove takes an entry off the list")
 local targetSelect = Find(triggerEditor, Labelled(L.Text.LABEL_SPELL_TARGET))[1]
-check(targetSelect ~= nil, "spell trigger editor has a Cast on setting")
+check(targetSelect ~= nil and targetSelect.value == "any", "a new spell trigger's Cast on setting starts at any")
 targetSelect:Fire("OnValueChanged", "self")
 Find(triggerEditor, Shows("Save"))[1]:Fire("OnClick")
 local saved = L.Db.Set().triggers[#L.Db.Set().triggers]
 check(saved.options.target == "self", "the chosen Cast on target is saved")
 check(L.Editors.EventText(saved):find("on myself", 1, true) ~= nil, "the trigger row says who the spell is cast on")
-check(L.Editors.EventText({ event = "SPELL_CAST", options = { spells = saved.options.spells, target = "any" } }):find("on ", 1, true) == nil,
+check(L.Editors.EventText({ event = "SPELL_CAST", options = { spells = saved.options.spells, target = "any" } }) == "Cast Fireball and 1 more",
     "an Any trigger row has no target text")
 check(#L.Db.Set().triggers == triggerCount + 1 and #saved.options.spells == 2 and saved.options.spells[1].spell == "Fireball" and saved.chance == 30,
     "trigger saved with its list and defaults")
