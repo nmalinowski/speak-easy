@@ -14,7 +14,7 @@ local lineWindow, triggerWindow, iconWindow
 
 -- The trigger editor's height, taller for events with more options.
 local TRIGGER_EDITOR_HEIGHT = 340
-local SPELL_EDITOR_HEIGHT = 480
+local SPELL_EDITOR_HEIGHT = 524
 local SPELL_LIST_HEIGHT = 120
 local EVENT_EDITOR_HEIGHT = {
     SPELL_CAST = SPELL_EDITOR_HEIGHT,
@@ -485,6 +485,11 @@ function L.Editors.EventText(trigger, nameOnly)
             name = name .. " " .. L.Text.EVENT_MORE:format(#spells - 1)
         end
 
+        local target = trigger.options.target
+        if target and target ~= "any" and L.Text["SPELL_TARGET_SHORT_" .. target:upper()] then
+            name = name .. ", " .. L.Text.EVENT_ON_TARGET:format(L.Text["SPELL_TARGET_SHORT_" .. target:upper()])
+        end
+
         return name
     elseif trigger.event == "TARGET_NPC" then
         local options = trigger.options or {}
@@ -592,6 +597,12 @@ function L.Editors.Trigger(index)
         rankOrder[#rankOrder + 1] = rank
     end
 
+    local spellTargets, spellTargetOrder = {}, {}
+    for _, target in ipairs(L.Db.SPELL_TARGETS) do
+        spellTargets[target] = L.Text["SPELL_TARGET_" .. target:upper()] or target
+        spellTargetOrder[#spellTargetOrder + 1] = target
+    end
+
     local professions, professionOrder = {}, {}
     for _, profession in ipairs(L.Db.PROFESSIONS) do
         professions[profession] = L.Text["PROFESSION_" .. profession:upper()] or profession
@@ -692,6 +703,11 @@ function L.Editors.Trigger(index)
                     Add(text)
                 end
             end))
+
+            L.UI.Select(window, L.Text.LABEL_SPELL_TARGET, draft.options.target or "any",
+                spellTargets, spellTargetOrder, nil, function(target)
+                    draft.options.target = target
+                end)
 
             local list = L.UI.ScrollList(window, SPELL_LIST_HEIGHT)
             for index, entry in ipairs(spells) do
