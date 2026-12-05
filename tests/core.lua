@@ -419,6 +419,15 @@ check(#M.sent == sentBefore + 2, "the warning after clearing fires again")
 LowHealthFrame:Hide()
 M.units.player.health = 100
 
+-- Telling helpful spells from harmful ones.
+M.helpful[2061] = true
+M.harmful[133] = true
+M.spells[2061] = "Flash Heal"
+check(L.Compat.SpellKind(2061) == "helpful", "a healing spell is helpful")
+check(L.Compat.SpellKind(133) == "harmful", "a damaging spell is harmful")
+check(L.Compat.SpellKind(433) == nil, "a neutral spell is neither")
+check(L.Compat.SpellKind(M.Secret()) == nil, "a secret spell id is neither")
+
 Triggers({ { event = "SPELL_CAST", sceneId = "growl", options = { spells = { { spell = "fireball" } } } } })
 sentBefore = #M.sent
 M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 999)

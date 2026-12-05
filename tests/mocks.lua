@@ -206,7 +206,14 @@ M.spells[2812] = "Denounce"
 M.spellIcons = { Fireball = 135812, [133] = 135812, [853] = 135963, [24275] = 135963, [2812] = 135903 }
 WOW_PROJECT_ID, WOW_PROJECT_MAINLINE = 1, 1
 debugprofilestop = function() return 0 end
-C_Spell = { GetSpellName = function(id) return M.spells[id] end, GetSpellTexture = function(spell) return M.spellIcons[spell] end }
+M.helpful, M.harmful = {}, {}
+C_Spell = {
+    GetSpellName = function(id) return M.spells[id] end,
+    GetSpellTexture = function(spell) return M.spellIcons[spell] end,
+    IsSpellHelpful = function(id) return M.helpful[id] == true end,
+    IsSpellHarmful = function(id) return M.harmful[id] == true end,
+}
+UnitCanAttack = function(a, b) return M.units[b] and M.units[b].hostile end
 M.itemSpells = { [2287] = "Food", ["Haunch of Meat"] = "Food" }
 C_Item = { GetItemSpell = function(item) return M.itemSpells[item] end }
 -- Using items: from the action bar, the bags and /use.

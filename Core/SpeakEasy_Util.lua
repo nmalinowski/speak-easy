@@ -559,6 +559,43 @@ function L.Compat.SpellName(spellID)
     return name
 end
 
+-- input: a spell id
+-- output: "helpful", "harmful", or nil when it is neither or unknown
+-- Tells whether a spell is meant for friends or for enemies.
+function L.Compat.SpellKind(spellID)
+    if L.Compat.IsSecret(spellID) then
+        return nil
+    end
+
+    -- A secret answer counts as false.
+    local function ask(fn, ...)
+        if not fn then
+            return false
+        end
+        local ok, result = pcall(fn, ...)
+        return ok and not L.Compat.IsSecret(result) and result and true or false
+    end
+
+    local helpful, harmful
+    if C_Spell and C_Spell.IsSpellHelpful and C_Spell.IsSpellHarmful then
+        helpful = ask(C_Spell.IsSpellHelpful, spellID)
+        harmful = ask(C_Spell.IsSpellHarmful, spellID)
+    else
+        local name = L.Compat.SpellName(spellID)
+        if name then
+            helpful = ask(IsHelpfulSpell, name)
+            harmful = ask(IsHarmfulSpell, name)
+        end
+    end
+
+    if helpful and not harmful then
+        return "helpful"
+    elseif harmful and not helpful then
+        return "harmful"
+    end
+    return nil
+end
+
 -- Spells that gathering professions cast, by profession. Every rank is listed:
 -- some clients, such as WoW Forever, give no name for a spell the character has
 -- not learned, so the name fallback only sees the rank you actually use.
