@@ -13,10 +13,10 @@ local WIDTH, HEIGHT = 860, 580
 local FOOTER_HEIGHT = 40
 -- Pixels the Scenes tab spends around its two lists, found by laying the tab
 -- out in tests/layout.lua: the sidebar's heading, padding, button row and
--- no target name box; and
+-- the filter box, no target name box; and
 -- the scene header, the Delivery card, and the Lines card's heading and
 -- toolbar; plus, for both, the footer under them.
-local SCENE_LIST_CHROME = 168 + FOOTER_HEIGHT
+local SCENE_LIST_CHROME = 214 + FOOTER_HEIGHT
 local LINE_LIST_CHROME = 262 + FOOTER_HEIGHT
 local MINIMAP_ICON = "Interface\\Icons\\INV_Misc_Note_01"
 -- The actions every line and trigger row offers.
@@ -29,7 +29,9 @@ local SLOT_ICON_WIDTH = 0.04
 local PROFILE_LIST_HEIGHT = 220
 
 local window, tabs, dragLabel, dragButton, minimapButton
-local state = { scene = 1, tab = "wheel" }
+-- sceneFilter: what is typed in the Scenes tab's filter box; kept while the
+-- window is open and never saved.
+local state = { scene = 1, tab = "wheel", sceneFilter = "" }
 
 -- input: nothing
 -- output: the selected scene, or nil when there are none
@@ -104,22 +106,50 @@ end
 -- Fills the scene list and the buttons under it.
 local function BuildSidebar(sidebar, container)
     local scenes = L.Db.Set().scenes
-    local list = L.UI.ScrollList(sidebar, ListHeight(container, SCENE_LIST_CHROME))
+    local list
 
-    for index, scene in ipairs(scenes) do
-        local enabled = L.Play.EnabledCount(scene)
-        local row = L.UI.Row(list, L.Util.Escape(scene.name), function()
-            state.scene, state.line = index, nil
-            Refresh()
-        end)
-        row:SetSecondary(scene.enabled and LineCount(enabled) or L.Text.SCENE_OFF)
-        row:SetMuted(not scene.enabled or enabled == 0)
-        row:SetSelected(index == state.scene)
+    -- input: nothing
+    -- output: nothing
+    -- Fills the list with the scenes whose names contain the filter text,
+    -- ignoring case. Rows keep the scene's real index, so selecting one while
+    -- filtered picks the right scene.
+    local function FillList()
+        local query = strtrim(state.sceneFilter):lower()
+        local shown = 0
+        for index, scene in ipairs(scenes) do
+            if query == "" or scene.name:lower():find(query, 1, true) then
+                shown = shown + 1
+                local enabled = L.Play.EnabledCount(scene)
+                local row = L.UI.Row(list, L.Util.Escape(scene.name), function()
+                    state.scene, state.line = index, nil
+                    Refresh()
+                end)
+                row:SetSecondary(scene.enabled and LineCount(enabled) or L.Text.SCENE_OFF)
+                row:SetMuted(not scene.enabled or enabled == 0)
+                row:SetSelected(index == state.scene)
+            end
+        end
+
+        if #scenes == 0 then
+            L.UI.Label(list, L.Text.HINT_NO_SCENES, nil)
+        elseif shown == 0 then
+            L.UI.Label(list, L.Text.HINT_NO_SCENE_MATCH:format(L.Util.Escape(strtrim(state.sceneFilter))), nil)
+        end
     end
 
-    if #scenes == 0 then
-        L.UI.Label(list, L.Text.HINT_NO_SCENES, nil)
-    end
+    -- Refills the list in place as you type, so the box keeps its focus.
+    local filter = L.UI.Input(sidebar, L.Text.LABEL_SCENE_FILTER, state.sceneFilter, nil, function(text)
+        state.sceneFilter = text
+    end)
+    filter:SetCallback("OnTextChanged", Safe(function(_, _, text)
+        state.sceneFilter = text
+        list:ReleaseChildren()
+        FillList()
+        list:DoLayout()
+    end))
+
+    list = L.UI.ScrollList(sidebar, ListHeight(container, SCENE_LIST_CHROME))
+    FillList()
 
     L.UI.Button(sidebar, L.Text.BUTTON_NEW_SCENE, nil, function()
         L.UI.Prompt(L.Text.PROMPT_NEW_SCENE, "", function(name)
@@ -844,6 +874,7 @@ function L.Window.Open(tab)
 
     window = L.UI.Window(L.Text.ADDON_NAME, WIDTH, HEIGHT, "SpeakEasyWindow", L.Db.Settings().window, function()
         window, tabs, dragLabel = nil, nil, nil
+        state.sceneFilter = ""
         if dragButton then
             dragButton:Hide()
             dragButton:ClearAllPoints()

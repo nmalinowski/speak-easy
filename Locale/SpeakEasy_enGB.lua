@@ -65,6 +65,7 @@ L.Text = {
     BUTTON_COPY = "Duplicate",
     BUTTON_NEW_SCENE = "New scene",
     LABEL_CLASS_SCENES = "Add class scenes",
+    LABEL_SCENE_FILTER = "Filter scenes",
     BUTTON_NEW_LINE = "New line",
     BUTTON_SAVE = "Save",
     BUTTON_CANCEL = "Cancel",
@@ -125,6 +126,7 @@ L.Text = {
 
     -- Hints
     HINT_NO_SCENES = "No scenes. Click New to add one.",
+    HINT_NO_SCENE_MATCH = "No scenes match \"%s\".",
     HINT_NO_LINES = "No lines yet. Click New to add one.",
     HINT_ALL_DISABLED = "Every line is off, so this scene says nothing.",
     HINT_ONE_LINE = "Add a second line to enable rotation.",

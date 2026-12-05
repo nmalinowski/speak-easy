@@ -64,6 +64,7 @@ Result: no line repeats back to back, and every line is used once per cycle.
 - FR2: Each scene has a name (unique, used in the slash command), an icon, a chat channel, an optional default emote and an optional cooldown.
 - FR3: Channel options: Say, Emote (custom /e text), Yell, Party, Raid, Instance, and Auto (group chat if grouped, else Say).
 - FR4: A scene can be disabled without deleting it; its button then does nothing and prints a short notice.
+- FR36: A "Filter scenes" box above the Scenes tab's list narrows it to the scenes whose names contain the typed text, ignoring case (plain text, not a pattern; line text is not searched). The list updates as you type without losing focus, the selected scene and its details stay as they are, and the filter is kept until the window closes and is never saved.
 
 **Lines**
 
