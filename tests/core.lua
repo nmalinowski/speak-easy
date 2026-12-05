@@ -428,6 +428,16 @@ check(L.Compat.SpellKind(133) == "harmful", "a damaging spell is harmful")
 check(L.Compat.SpellKind(433) == nil, "a neutral spell is neither")
 check(L.Compat.SpellKind(M.Secret()) == nil, "a secret spell id is neither")
 
+-- Older clients lack the C_Spell checks and answer by spell name instead.
+local oldHelpful, oldHarmful = C_Spell.IsSpellHelpful, C_Spell.IsSpellHarmful
+C_Spell.IsSpellHelpful, C_Spell.IsSpellHarmful = nil, nil
+local oldIsHelpful, oldIsHarmful = IsHelpfulSpell, IsHarmfulSpell
+IsHelpfulSpell = function(name) return name == "Flash Heal" end
+IsHarmfulSpell = function() return false end
+check(L.Compat.SpellKind(2061) == "helpful", "the old name based check finds a helpful spell")
+C_Spell.IsSpellHelpful, C_Spell.IsSpellHarmful = oldHelpful, oldHarmful
+IsHelpfulSpell, IsHarmfulSpell = oldIsHelpful, oldIsHarmful
+
 Triggers({ { event = "SPELL_CAST", sceneId = "growl", options = { spells = { { spell = "fireball" } } } } })
 sentBefore = #M.sent
 M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 999)
@@ -560,11 +570,29 @@ sentBefore = #M.sent
 Cast(playerName, 2061, "c8")
 check(#M.sent == sentBefore + 1, "only one of the self and friendly triggers fires")
 
+-- A trigger that asks for a kind of target is tried before an Any trigger, even
+-- when the Any trigger is listed first.
+NewScene("AnyFirst", { "AnyLine" }, { channel = "PARTY", cooldown = 0 })
+NewScene("SelfSecond", { "SelfLine" }, { channel = "PARTY", cooldown = 0 })
+Triggers({ { event = "SPELL_CAST", sceneId = "anyfirst", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } } } },
+    { event = "SPELL_CAST", sceneId = "selfsecond", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } }, target = "self" } } })
+Cast(playerName, 2061, "c8a")
+check(LastSent().text == "SelfLine", "a self cast plays the Self scene before an Any scene listed first")
+Cast("Arthas", 2061, "c8b")
+check(LastSent().text == "AnyLine", "a cast on someone else plays the Any scene")
+
 NewScene("Hold", { "Hold still, {targetName}." }, { channel = "PARTY", cooldown = 0 })
 Triggers({ { event = "SPELL_CAST", sceneId = "hold", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } } } } })
 M.units.target = { name = "Thrall" }
 Cast("Arthas", 2061, "c9")
 check(LastSent().text == "Hold still, Arthas.", "{targetName} names who the spell landed on")
+M.units.target = nil
+
+-- A plain play uses the current target, not the previous spell's target.
+NewScene("Plain", { "Plain {targetName}." }, { channel = "PARTY", cooldown = 0 })
+M.units.target = { name = "Thrall" }
+L.Play.Scene(L.Db.FindScene("plain"), nil, true)
+check(LastSent().text == "Plain Thrall.", "a plain play names the current target, not the last spell's target")
 M.units.target = nil
 
 print("Scenario triggers")

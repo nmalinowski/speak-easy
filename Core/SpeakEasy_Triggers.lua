@@ -343,6 +343,20 @@ function L.Triggers.Fire(kind, context)
         return
     end
 
+    -- A spell trigger that asks for a kind of target is more specific than an
+    -- Any trigger, so it is tried first. Order inside each group is kept.
+    if kind == "SPELL_CAST" then
+        local specific, general = {}, {}
+        for _, trigger in ipairs(candidates) do
+            local group = (trigger.options.target or "any") == "any" and general or specific
+            group[#group + 1] = trigger
+        end
+        for _, trigger in ipairs(general) do
+            specific[#specific + 1] = trigger
+        end
+        candidates = specific
+    end
+
     Play(kind, context, candidates, entries)
 end
 
