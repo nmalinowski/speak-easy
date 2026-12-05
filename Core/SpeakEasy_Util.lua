@@ -776,6 +776,32 @@ function L.Compat.UnitName(unit)
     end
 end
 
+-- input: a name as the client sends it (a cast's target) and a unit
+-- output: true when the name is that unit's
+-- Sent names can carry a realm ("Name-Realm"), and on clients where UnitName
+-- gives a second part they come as both parts joined by a space
+-- ("Hallowgrave Mortlight"), so each of those forms counts.
+function L.Compat.NameIsUnit(sent, unit)
+    if not UnitName or type(sent) ~= "string" or L.Compat.IsSecret(sent) then
+        return false
+    end
+
+    local ok, name, second = pcall(UnitName, unit)
+    if not ok or type(name) ~= "string" or L.Compat.IsSecret(name) then
+        return false
+    end
+
+    if sent == name or strsplit("-", sent) == name then
+        return true
+    end
+
+    if type(second) == "string" and second ~= "" and not L.Compat.IsSecret(second) then
+        return sent == name .. " " .. second or sent == name .. "-" .. second
+    end
+
+    return false
+end
+
 -- input: two units
 -- output: true when the first can attack the second, false otherwise
 -- Asks whether one unit can attack another; a secret or failed answer counts as no.

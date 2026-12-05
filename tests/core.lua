@@ -538,6 +538,21 @@ Cast("Bob", 433, "c5b")
 check(LastSent().text == "FriendLine", "a neutral spell on someone not your target is friendly")
 M.units.target = nil
 
+-- Some clients give UnitName a second part and send the cast's target as
+-- both parts joined by a space ("Hallowgrave Mortlight").
+TargetTriggers("Flash Heal", 2061)
+M.units.player.realm = "Mortlight"
+Cast(playerName .. " Mortlight", 2061, "c5c")
+check(LastSent().text == "MeLine", "your name sent with its second part is still you")
+Cast("Arthas Mortlight", 2061, "c5d")
+check(LastSent().text == "FriendLine", "another name with the same second part is not you")
+M.units.player.realm = nil
+TargetTriggers("Food", 433)
+M.units.target = { name = "Hogger", realm = "Elwynn", hostile = true }
+Cast("Hogger Elwynn", 433, "c5e")
+check(LastSent().text == "FoeLine", "a neutral spell on your hostile target sent with its second part is an enemy")
+M.units.target = nil
+
 TargetTriggers("Flash Heal", 2061)
 Triggers({ { event = "SPELL_CAST", sceneId = "meline", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } }, target = "self" } },
     { event = "SPELL_CAST", sceneId = "anyline", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } } } } })

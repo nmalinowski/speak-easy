@@ -137,7 +137,7 @@ strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 -- Units, places and state ----------------------------------------------------
 local function Unit(u) return M.units[u] end
 UnitExists = function(u) return Unit(u) ~= nil end
-UnitName = function(u) local d = Unit(u); return d and d.name end
+UnitName = function(u) local d = Unit(u); if d then return d.name, d.realm end end
 M.realm = "Silvermoon"
 GetRealmName = function() return M.realm end
 UnitClass = function(u) local d = Unit(u); return d and d.class, d and d.class and d.class:upper() end

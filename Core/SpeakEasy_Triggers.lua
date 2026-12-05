@@ -673,8 +673,7 @@ local function ClassifyCast(name, spellID)
         return kind == "harmful" and "enemy" or "self"
     end
 
-    local own = L.Compat.UnitName("player")
-    if own and strsplit("-", name) == own then
+    if L.Compat.NameIsUnit(name, "player") then
         return "self"
     end
 
@@ -684,7 +683,7 @@ local function ClassifyCast(name, spellID)
         return "friendly"
     end
 
-    if name == L.Compat.UnitName("target") and L.Compat.UnitCanAttack("player", "target") then
+    if L.Compat.NameIsUnit(name, "target") and L.Compat.UnitCanAttack("player", "target") then
         return "enemy"
     end
 
