@@ -133,6 +133,13 @@ local function Matches(trigger, context)
     -- entry, so the item it came from can fill {itemName}. The id catches a
     -- spell whose name the client will not give us, such as a secret one.
     if trigger.event == "SPELL_CAST" then
+        -- A trigger that wants a kind of target needs to know the target; with
+        -- it unknown, only Any triggers match.
+        local wanted = trigger.options.target or "any"
+        if wanted ~= "any" and context.castTarget ~= wanted then
+            return false
+        end
+
         local cast = context.spellName and context.spellName:lower()
         for _, entry in ipairs(trigger.options.spells or {}) do
             if context.spellID and entry.id == context.spellID then
@@ -325,6 +332,10 @@ function L.Triggers.Fire(kind, context)
     if #candidates > 0 or kind == "SPELL_CAST" or kind == "GATHER" then
         local what = context.spellName or context.profession or context.name
             or context.location or context.zone or (context.steps and tostring(context.steps)) or ""
+        if kind == "SPELL_CAST" then
+            what = string.format(L.Text.DEBUG_CAST_TARGET, what, context.castTarget or "?")
+        end
+
         Debug(L.Text.DEBUG_EVENT, L.Text["EVENT_" .. kind] or kind, L.Util.Escape(what), #candidates)
     end
 
@@ -610,6 +621,83 @@ local function RememberGatherCast(castID, spellID)
     gatherCasts[castID] = { spellID = spellID, at = now }
 end
 
+-- Who each cast was sent at, by cast id, until it succeeds.
+local castTargets = {}
+local CAST_TARGET_LIFETIME = 30
+
+-- input: a cast id, a spell id and the sent target name (nil, empty or secret)
+-- output: nothing
+-- Remembers who a cast was sent at, and forgets old casts.
+local function RememberCastTarget(castID, spellID, name)
+    if not UsableCastID(castID) then
+        return
+    end
+
+    local now = GetTime()
+    for id, cast in pairs(castTargets) do
+        if now - cast.at > CAST_TARGET_LIFETIME then
+            castTargets[id] = nil
+        end
+    end
+
+    local record = { spellID = spellID, at = now }
+    if L.Compat.IsSecret(name) then
+        record.unknown = true
+    elseif type(name) == "string" and name ~= "" then
+        record.name = name
+    end
+
+    castTargets[castID] = record
+end
+
+-- input: the sent target name (or nil) and a spell id
+-- output: "self", "friendly" or "enemy"
+-- Works out who a cast landed on from its target name and the kind of spell.
+local function ClassifyCast(name, spellID)
+    local kind = L.Compat.SpellKind(spellID)
+    if not name then
+        return kind == "harmful" and "enemy" or "self"
+    end
+
+    local own = L.Compat.UnitName("player")
+    if own and strsplit("-", name) == own then
+        return "self"
+    end
+
+    if kind == "harmful" then
+        return "enemy"
+    elseif kind == "helpful" then
+        return "friendly"
+    end
+
+    if name == L.Compat.UnitName("target") and L.Compat.UnitCanAttack("player", "target") then
+        return "enemy"
+    end
+
+    return "friendly"
+end
+
+-- input: a cast id and a spell id
+-- output: the cast's classification and target name, both nil when unknown
+-- Takes the remembered target of a cast and forgets it.
+local function TakeCastTarget(castID, spellID)
+    if not UsableCastID(castID) then
+        return nil, nil
+    end
+
+    local record = castTargets[castID]
+    if not record or record.spellID ~= spellID then
+        return nil, nil
+    end
+
+    castTargets[castID] = nil
+    if record.unknown then
+        return nil, nil
+    end
+
+    return ClassifyCast(record.name, spellID), record.name
+end
+
 -- input: the casting unit, the target name, the cast id and the spell id
 -- output: nothing
 -- Fires gathering triggers when a gather cast is sent. Some clients report
@@ -625,6 +713,8 @@ local function HandleSpellcastSent(unit, target, castID, spellID)
         Debug(L.Text.DEBUG_CAST_SENT, L.Util.Escape(name or "?"), tostring(spellID),
             L.Util.Escape(shownTarget))
     end
+
+    RememberCastTarget(castID, spellID, target)
 
     local profession = L.Compat.GatherProfession(spellID, name)
     if not profession then
@@ -655,7 +745,9 @@ local function HandleSpellcastSucceeded(unit, castID, spellID)
         end
     end
 
-    L.Triggers.Fire("SPELL_CAST", { spellName = name, spellID = spellID })
+    local castTarget, spellTarget = TakeCastTarget(castID, spellID)
+    L.Triggers.Fire("SPELL_CAST", { spellName = name, spellID = spellID,
+        castTarget = castTarget, spellTarget = spellTarget })
     if IsEatOrDrink(name) then
         L.Triggers.Fire("EAT_DRINK", { spellName = name, itemName = RecentItem() })
     end

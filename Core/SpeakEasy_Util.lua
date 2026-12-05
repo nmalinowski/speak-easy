@@ -776,6 +776,18 @@ function L.Compat.UnitName(unit)
     end
 end
 
+-- input: two units
+-- output: true when the first can attack the second, false otherwise
+-- Asks whether one unit can attack another; a secret or failed answer counts as no.
+function L.Compat.UnitCanAttack(unit, other)
+    if not UnitCanAttack then
+        return false
+    end
+
+    local ok, result = pcall(UnitCanAttack, unit, other)
+    return ok and not L.Compat.IsSecret(result) and result and true or false
+end
+
 -- input: nothing
 -- output: your class, such as "PALADIN", or nil when the client will not say
 -- Reads the class whose premade scenes the Scenes tab offers.

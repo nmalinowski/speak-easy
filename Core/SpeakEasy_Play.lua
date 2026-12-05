@@ -40,8 +40,8 @@ end
 -- order. Each get receives the play context and returns the text to put in
 -- the line, or nil to leave it blank.
 L.Play.VARIABLES = {
-    { key = "targetName", get = function()
-        return Target(UnitName) or L.Db.Settings().targetFallback
+    { key = "targetName", get = function(context)
+        return context.spellTarget or Target(UnitName) or L.Db.Settings().targetFallback
     end },
     { key = "targetClass", get = function()
         return Target(UnitClass)

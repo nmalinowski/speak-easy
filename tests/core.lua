@@ -473,6 +473,100 @@ M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 999)
 check(#M.sent == sentBefore + 1, "a spell whose name only the old API knows still fires")
 GetSpellInfo = nil
 
+-- Target filter on spell triggers.
+print("Spell targets")
+L.Db.Set().triggers = { { event = "SPELL_CAST", sceneId = "growl", options = { spells = { { spell = "Fireball" } } } },
+    { event = "SPELL_CAST", sceneId = "growl", options = { spells = { { spell = "Fireball" } }, target = "bogus" } },
+    { event = "SPELL_CAST", sceneId = "growl", options = { spells = { { spell = "Fireball" } }, target = "enemy" } } }
+L.Db.Load()
+check(L.Db.Set().triggers[1].options.target == "any" and L.Db.Set().triggers[2].options.target == "any"
+    and L.Db.Set().triggers[3].options.target == "enemy", "a spell trigger's target loads as any unless valid")
+
+local playerName = M.units.player.name
+NewScene("MeLine", { "MeLine" }, { channel = "PARTY", cooldown = 0 })
+NewScene("FriendLine", { "FriendLine" }, { channel = "PARTY", cooldown = 0 })
+NewScene("FoeLine", { "FoeLine" }, { channel = "PARTY", cooldown = 0 })
+NewScene("AnyLine", { "AnyLine" }, { channel = "PARTY", cooldown = 0 })
+local function TargetTriggers(spell, id)
+    local function T(scene, target)
+        return { event = "SPELL_CAST", sceneId = scene, chance = 100, cooldown = 0,
+            options = { spells = { { spell = spell, id = id } }, target = target } }
+    end
+    Triggers({ T("meline", "self"), T("friendline", "friendly"), T("foeline", "enemy") })
+end
+local function Cast(target, id, castID)
+    M.now = M.now + 20
+    M.Fire("UNIT_SPELLCAST_SENT", "player", target, castID, id)
+    M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", castID, id)
+end
+TargetTriggers("Flash Heal", 2061)
+sentBefore = #M.sent
+Cast(playerName, 2061, "c1")
+check(#M.sent == sentBefore + 1 and LastSent().text == "MeLine", "a cast on yourself fires the self trigger")
+Cast("Arthas", 2061, "c2")
+check(LastSent().text == "FriendLine", "a helpful spell on another player is friendly")
+Cast("Arthas-OtherRealm", 2061, "c2b")
+check(LastSent().text == "FriendLine", "a name with a realm is not you")
+Cast(playerName .. "-Realm", 2061, "c2c")
+check(LastSent().text == "MeLine", "your own name with a realm is still you")
+Cast("", 2061, "c3")
+check(LastSent().text == "MeLine", "a helpful spell with no target is on yourself")
+
+M.spells[133] = "Fireball"
+TargetTriggers("Fireball", 133)
+Cast("Hogger", 133, "c4")
+check(LastSent().text == "FoeLine", "a harmful spell on a named target is an enemy")
+Cast(nil, 133, "c5")
+check(LastSent().text == "FoeLine", "a harmful spell with no target is an enemy")
+
+M.spells[433] = "Food"
+TargetTriggers("Food", 433)
+M.units.target = { name = "Hogger", hostile = true }
+Cast("Hogger", 433, "c5a")
+check(LastSent().text == "FoeLine", "a neutral spell on your hostile target is an enemy")
+Cast("Bob", 433, "c5b")
+check(LastSent().text == "FriendLine", "a neutral spell on someone not your target is friendly")
+M.units.target = nil
+
+TargetTriggers("Flash Heal", 2061)
+Triggers({ { event = "SPELL_CAST", sceneId = "meline", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } }, target = "self" } },
+    { event = "SPELL_CAST", sceneId = "anyline", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } } } } })
+sentBefore = #M.sent
+M.now = M.now + 20
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c6x", 2061)
+check(#M.sent == sentBefore + 1 and LastSent().text == "AnyLine", "with no sent record only the any trigger fires")
+M.now = M.now + 20
+M.Fire("UNIT_SPELLCAST_SENT", "player", M.Secret(), "c6y", 2061)
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c6y", 2061)
+check(#M.sent == sentBefore + 2 and LastSent().text == "AnyLine", "a secret target only fires the any trigger")
+M.now = M.now + 20
+M.Fire("UNIT_SPELLCAST_SENT", "player", playerName, nil, 2061)
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", nil, 2061)
+check(#M.sent == sentBefore + 3 and LastSent().text == "AnyLine", "a missing cast id only fires the any trigger")
+
+TargetTriggers("Flash Heal", 2061)
+M.now = M.now + 20
+M.Fire("UNIT_SPELLCAST_SENT", "player", "A", "c6", 2061)
+M.Fire("UNIT_SPELLCAST_SENT", "player", playerName, "c7", 2061)
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c7", 2061)
+check(LastSent().text == "MeLine", "the second cast resolves to its own target")
+M.now = M.now + 20
+M.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "c6", 2061)
+check(LastSent().text == "FriendLine", "the first cast resolves to its own target")
+
+Triggers({ { event = "SPELL_CAST", sceneId = "meline", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } }, target = "self" } },
+    { event = "SPELL_CAST", sceneId = "friendline", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } }, target = "friendly" } } })
+sentBefore = #M.sent
+Cast(playerName, 2061, "c8")
+check(#M.sent == sentBefore + 1, "only one of the self and friendly triggers fires")
+
+NewScene("Hold", { "Hold still, {targetName}." }, { channel = "PARTY", cooldown = 0 })
+Triggers({ { event = "SPELL_CAST", sceneId = "hold", chance = 100, cooldown = 0, options = { spells = { { spell = "Flash Heal" } } } } })
+M.units.target = { name = "Thrall" }
+Cast("Arthas", 2061, "c9")
+check(LastSent().text == "Hold still, Arthas.", "{targetName} names who the spell landed on")
+M.units.target = nil
+
 print("Scenario triggers")
 NewScene("Boss", { "A boss!" }, { channel = "PARTY", cooldown = 0 })
 Triggers({ { event = "TARGET_NPC", sceneId = "boss", options = { rank = "elite", distanceMin = 30, distanceMax = 45 } } })

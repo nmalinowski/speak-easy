@@ -27,6 +27,8 @@ L.Db.MIN_STEPS = 100
 L.Db.MAX_STEPS = 100000
 -- What a target trigger can ask for: any NPC, elites and bosses, rares, or normals.
 L.Db.RANKS = { "any", "elite", "rare", "normal" }
+-- Who a spell trigger can ask the spell to land on.
+L.Db.SPELL_TARGETS = { "any", "self", "friendly", "enemy" }
 -- What a gathering trigger can ask for.
 L.Db.PROFESSIONS = { "any", "Herbalism", "Mining", "Skinning", "Fishing" }
 
@@ -63,6 +65,7 @@ end
 local VALID_CHANNEL = SetOf(L.Db.CHANNELS)
 local VALID_EVENT = SetOf(L.Db.EVENTS)
 local VALID_RANK = SetOf(L.Db.RANKS)
+local VALID_SPELL_TARGET = SetOf(L.Db.SPELL_TARGETS)
 local VALID_PROFESSION = SetOf(L.Db.PROFESSIONS)
 local VALID_PAGE_KEY = SetOf(L.Db.PAGE_KEYS)
 
@@ -267,6 +270,7 @@ local function CleanTrigger(trigger)
         end
 
         clean.options.spells = spells
+        clean.options.target = VALID_SPELL_TARGET[options.target] and options.target or "any"
     elseif event == "TARGET_NPC" then
         clean.options.npc = Filter(options.npc, 64)
         clean.options.rank = VALID_RANK[options.rank] and options.rank or "any"
