@@ -409,7 +409,13 @@ TypeTriggerFilter("")
 local triggerSelected = 2
 TriggerRows()[triggerSelected]:Fire("OnClick")
 TypeTriggerFilter("holy")
-check(#TriggerRows() == 1, "the selected trigger can be hidden by the filter")
+check(#TriggerRows() == 1 and not TriggerRows()[1].selected, "the selected trigger can be hidden by the filter")
+TypeTriggerFilter("")
+local selectedAfter = {}
+for position, row in ipairs(TriggerRows()) do selectedAfter[position] = row.selected and true or false end
+check(#TriggerRows() == 3 and selectedAfter[triggerSelected] == true, "the selected trigger stays selected after the filter is cleared")
+check(not selectedAfter[1] and not selectedAfter[3], "filtering did not change which trigger is selected")
+TypeTriggerFilter("holy")
 window.closeButton.scripts.OnClick(window.closeButton)
 L.Window.Open("triggers")
 F.Settle()
@@ -420,6 +426,9 @@ filterSet.triggers = {}
 L.Window.Refresh()
 F.Settle()
 check(#Find(tabs, Shows(L.Text.HINT_NO_TRIGGERS)) == 1 and #Find(tabs, Shows(L.Text.HINT_NO_TRIGGER_MATCH:format(""))) == 0, "no triggers and no filter says there are no triggers yet")
+TypeTriggerFilter("zzz")
+check(#Find(tabs, Shows(L.Text.HINT_NO_TRIGGERS)) == 1 and #Find(tabs, Shows(L.Text.HINT_NO_TRIGGER_MATCH:format("zzz"))) == 0, "no triggers with a filter still says there are no triggers yet")
+TypeTriggerFilter("")
 filterSet.triggers = keptTriggers
 tabs:SelectTab("scenes")
 
