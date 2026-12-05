@@ -744,6 +744,12 @@ check(filterBox ~= nil and #SceneRows() == #L.Db.Set().scenes, "the Scenes tab h
 TypeFilter("MARK")
 check(#SceneRows() == 1 and TextOf(SceneRows()[1]) == "Market", "typing MARK leaves only Market, ignoring case")
 check(FilterBox() == filterBox and filterBox:GetText() == "MARK", "the box is the same widget and keeps its text")
+check(filterBox.disablebutton == true, "the filter box has no Okay button, since it filters as you type")
+-- Dropping a spell or item sets the text and fires Enter, not a text change.
+filterBox:SetText("Farewell")
+filterBox:Fire("OnEnterPressed", "Farewell")
+check(Names() == "Farewell", "a dropped name filters the list too")
+TypeFilter("MARK")
 SceneRows()[1]:Fire("OnClick")
 check(L.Window.SelectedScene().name == "Market" and L.Window.SelectedScene() == L.Db.Set().scenes[4], "clicking the one row selects Market by its real index")
 TypeFilter("%")

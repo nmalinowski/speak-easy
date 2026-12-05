@@ -137,15 +137,23 @@ local function BuildSidebar(sidebar, container)
         end
     end
 
-    -- Refills the list in place as you type, so the box keeps its focus.
-    local filter = L.UI.Input(sidebar, L.Text.LABEL_SCENE_FILTER, state.sceneFilter, nil, function(text)
-        state.sceneFilter = text
-    end)
-    filter:SetCallback("OnTextChanged", Safe(function(_, _, text)
+    -- input: the filter text
+    -- output: nothing
+    -- Refills the list in place, so the box keeps its focus.
+    local function ApplyFilter(text)
         state.sceneFilter = text
         list:ReleaseChildren()
         FillList()
         list:DoLayout()
+    end
+
+    -- It filters as you type, so it needs no Okay button. A dropped spell or
+    -- item sets the text without a text change and only fires Enter, which
+    -- is why Enter filters too.
+    local filter = L.UI.Input(sidebar, L.Text.LABEL_SCENE_FILTER, state.sceneFilter, nil, ApplyFilter)
+    filter:DisableButton(true)
+    filter:SetCallback("OnTextChanged", Safe(function(_, _, text)
+        ApplyFilter(text)
     end))
 
     list = L.UI.ScrollList(sidebar, ListHeight(container, SCENE_LIST_CHROME))
