@@ -365,7 +365,64 @@ L.Editors.CloseAll()
 local triggersBeforeDelete = #L.Db.Set().triggers
 Act(Find(tabs, OfType("SpeakEasyRow"))[2], 2)
 check(#L.Db.Set().triggers == triggersBeforeDelete - 1, "a row's Delete removes that trigger")
+print("Trigger filter")
+local filterSet = L.Db.Set()
+local keptTriggers = filterSet.triggers
+filterSet.triggers = {}
+local function Spell(name, sceneId) return L.Db.SaveTrigger(nil, { event = "SPELL_CAST", sceneId = sceneId, chance = 30, cooldown = 60, enabled = true, options = { spells = { { spell = name } }, target = "any" } }) end
+Spell("Holy Light", "tavern")
+L.Db.SaveTrigger(nil, { event = "ENTER_COMBAT", sceneId = "farewell", chance = 30, cooldown = 60, enabled = true, options = { threshold = 30 } })
+Spell("Flash of Light", "gone")
+L.Window.Refresh()
+F.Settle()
+tabs:SelectTab("triggers")
+F.Settle()
+local function TriggerFilterBox() return Find(tabs, Labelled(L.Text.LABEL_TRIGGER_FILTER))[1] end
+local function TriggerRows() return Find(tabs, OfType("SpeakEasyRow")) end
+local function TriggerNames() local names = {}; for _, row in ipairs(TriggerRows()) do names[#names + 1] = TextOf(row) end; return table.concat(names, "|") end
+local function TypeTriggerFilter(text) TriggerFilterBox():SetText(text); TriggerFilterBox():Fire("OnTextChanged", text) end
+local triggerFilterBox = TriggerFilterBox()
+check(triggerFilterBox ~= nil and #TriggerRows() == 3, "the Triggers tab has a filter box and lists every trigger while it is empty")
+TypeTriggerFilter("HOLY")
+check(#TriggerRows() == 1 and TextOf(TriggerRows()[1]):find("Holy Light", 1, true), "HOLY leaves only the Holy Light trigger, ignoring case")
+check(TriggerFilterBox() == triggerFilterBox and triggerFilterBox:GetText() == "HOLY", "the box is the same widget and keeps its text")
+check(triggerFilterBox.disablebutton == true, "the trigger filter box has no Okay button")
+TypeTriggerFilter("TAVERN")
+check(#TriggerRows() == 1 and TextOf(TriggerRows()[1]):find("Holy Light", 1, true), "a scene's name leaves the triggers that play it")
+TypeTriggerFilter("flash")
+check(#TriggerRows() == 1 and #F.errors == 0, "a trigger whose scene is gone is matched by its event text without error")
+triggerFilterBox:SetText("farewell")
+triggerFilterBox:Fire("OnEnterPressed", "farewell")
+check(#TriggerRows() == 1 and TextOf(TriggerRows()[1]) == L.Editors.EventText(L.Db.Set().triggers[2]), "Enter applies a dropped name")
+TypeTriggerFilter("%")
+check(#TriggerRows() == 0 and #Find(tabs, Shows(L.Text.HINT_NO_TRIGGER_MATCH:format("%"))) == 1, "a percent sign matches nothing and says so")
+TypeTriggerFilter("   ")
+check(#TriggerRows() == 3, "spaces alone show every trigger")
+TypeTriggerFilter("holy")
+local holyTrigger = L.Db.Set().triggers[1]
+local before = holyTrigger.enabled
+TriggerRows()[1]:Fire("OnToggle", not before)
+check(holyTrigger.enabled == (not before), "toggling the one visible row flips that trigger's real enabled flag")
+check(TriggerFilterBox():GetText() == "holy" and #TriggerRows() == 1, "Refresh keeps the filter and the filtered list")
+check(L.Window.SelectedScene() ~= nil, "filtering never touches the scene selection")
+TypeTriggerFilter("")
+local triggerSelected = 2
+TriggerRows()[triggerSelected]:Fire("OnClick")
+TypeTriggerFilter("holy")
+check(#TriggerRows() == 1, "the selected trigger can be hidden by the filter")
+window.closeButton.scripts.OnClick(window.closeButton)
+L.Window.Open("triggers")
+F.Settle()
+window = SpeakEasyWindow.obj
+tabs = window.children[1]
+check(TriggerFilterBox():GetText() == "" and #TriggerRows() == 3, "closing and reopening clears the filter")
+filterSet.triggers = {}
+L.Window.Refresh()
+F.Settle()
+check(#Find(tabs, Shows(L.Text.HINT_NO_TRIGGERS)) == 1 and #Find(tabs, Shows(L.Text.HINT_NO_TRIGGER_MATCH:format(""))) == 0, "no triggers and no filter says there are no triggers yet")
+filterSet.triggers = keptTriggers
 tabs:SelectTab("scenes")
+
 
 print("Scenes")
 local sceneCount = #L.Db.Set().scenes

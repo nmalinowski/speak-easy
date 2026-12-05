@@ -66,6 +66,7 @@ L.Text = {
     BUTTON_NEW_SCENE = "New scene",
     LABEL_CLASS_SCENES = "Add class scenes",
     LABEL_SCENE_FILTER = "Filter scenes",
+    LABEL_TRIGGER_FILTER = "Filter triggers",
     BUTTON_NEW_LINE = "New line",
     BUTTON_SAVE = "Save",
     BUTTON_CANCEL = "Cancel",
@@ -137,6 +138,7 @@ L.Text = {
         .. "spell, gathering, targeting a boss or an innkeeper, walking into a city, binding your "
         .. "hearthstone, and more.",
     HINT_NO_TRIGGERS = "No triggers yet.",
+    HINT_NO_TRIGGER_MATCH = "No triggers match \"%s\".",
     HINT_LOW_HEALTH_WARNING = "This game version keeps health hidden, so a low health trigger follows the game's own warning, which appears at %s%%. There is no threshold to set.",
     HINT_TEST = "Prints to your chat only",
     HINT_WHEEL = "Hold the key, point at a slot and let go. Let go in the middle to cancel. "

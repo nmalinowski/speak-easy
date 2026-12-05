@@ -30,8 +30,8 @@ local PROFILE_LIST_HEIGHT = 220
 
 local window, tabs, dragLabel, dragButton, minimapButton
 -- sceneFilter: what is typed in the Scenes tab's filter box; kept while the
--- window is open and never saved.
-local state = { scene = 1, tab = "wheel", sceneFilter = "" }
+-- window is open and never saved. triggerFilter is the same for the Triggers tab.
+local state = { scene = 1, tab = "wheel", sceneFilter = "", triggerFilter = "" }
 
 -- input: nothing
 -- output: the selected scene, or nil when there are none
@@ -68,7 +68,8 @@ end
 -- Moves the selection without rebuilding the tab, so it is instant and a
 -- double click lands on the same row it started on.
 local function Select(rows, index)
-    for i, row in ipairs(rows) do
+    -- pairs, since a filtered list leaves gaps between the real indexes.
+    for i, row in pairs(rows) do
         row:SetSelected(i == index)
     end
 end
@@ -556,6 +557,40 @@ local function TriggerDetail(trigger)
         trigger.chance .. "%", L.Text.SECONDS:format(trigger.cooldown))
 end
 
+-- input: the list to add to, the rows by trigger index, the trigger's index,
+--        the trigger and its event text
+-- output: the row
+-- Adds one trigger's row, with its toggle and its Edit and Delete actions.
+local function BuildTriggerRow(list, rows, index, trigger, text)
+    local row = L.UI.Row(list, text, function()
+        state.trigger = index
+        Select(rows, index)
+    end)
+    row:SetSecondary(TriggerDetail(trigger))
+    row:SetToggle(trigger.enabled)
+    row:SetMuted(not trigger.enabled)
+    row:SetSelected(index == state.trigger)
+    row:SetCallback("OnDoubleClick", Safe(function()
+        L.Editors.Trigger(index)
+    end))
+    row:SetCallback("OnToggle", Safe(function(_, _, on)
+        trigger.enabled = on
+        Refresh()
+    end))
+    row:SetActions(ROW_ACTIONS)
+    row:SetCallback("OnAction", Safe(function(_, _, action)
+        if action == "edit" then
+            L.Editors.Trigger(index)
+        else
+            L.Db.DeleteTrigger(index)
+            state.trigger = nil
+            Refresh()
+        end
+    end))
+
+    return row
+end
+
 -- input: the tab container
 -- output: nothing
 -- Fills the tab with the triggers list and its toolbar.
@@ -569,41 +604,60 @@ local function BuildTriggersTab(container)
     L.UI.Button(box, L.Text.BUTTON_NEW_TRIGGER, 0.2, function()
         L.Editors.Trigger(nil)
     end, "primary")
+    L.UI.Spacer(box, 0.03)
+    local ApplyFilter
+    local filter = L.UI.Input(box, L.Text.LABEL_TRIGGER_FILTER, state.triggerFilter, 0.4, function(text)
+        ApplyFilter(text)
+    end)
     L.UI.Label(box, " ", nil)
+    local list = L.UI.Group(box)
 
-    local rows = {}
-    for index, trigger in ipairs(triggers) do
-        local row = L.UI.Row(box, L.Editors.EventText(trigger), function()
-            state.trigger = index
-            Select(rows, index)
-        end)
-        row:SetSecondary(TriggerDetail(trigger))
-        row:SetToggle(trigger.enabled)
-        row:SetMuted(not trigger.enabled)
-        row:SetSelected(index == state.trigger)
-        row:SetCallback("OnDoubleClick", Safe(function()
-            L.Editors.Trigger(index)
-        end))
-        row:SetCallback("OnToggle", Safe(function(_, _, on)
-            trigger.enabled = on
-            Refresh()
-        end))
-        row:SetActions(ROW_ACTIONS)
-        row:SetCallback("OnAction", Safe(function(_, _, action)
-            if action == "edit" then
-                L.Editors.Trigger(index)
-            else
-                L.Db.DeleteTrigger(index)
-                state.trigger = nil
-                Refresh()
+    local rows
+
+    -- input: nothing
+    -- output: nothing
+    -- Fills the list with the triggers whose event text or scene name contains
+    -- the filter text, ignoring case. Rows keep the trigger's real index, so
+    -- selecting, editing and deleting a row act on the right trigger.
+    local function FillList()
+        local query = strtrim(state.triggerFilter):lower()
+        local shown = 0
+        rows = {}
+        for index, trigger in ipairs(triggers) do
+            local scene = L.Db.FindScene(trigger.sceneId)
+            local text = L.Editors.EventText(trigger)
+            if query == "" or text:lower():find(query, 1, true)
+                or (scene and scene.name:lower():find(query, 1, true)) then
+                shown = shown + 1
+                rows[index] = BuildTriggerRow(list, rows, index, trigger, text)
             end
-        end))
-        rows[index] = row
+        end
+
+        if #triggers == 0 then
+            L.UI.Label(list, L.Text.HINT_NO_TRIGGERS, nil)
+        elseif shown == 0 then
+            L.UI.Label(list, L.Text.HINT_NO_TRIGGER_MATCH:format(L.Util.Escape(strtrim(state.triggerFilter))), nil)
+        end
     end
 
-    if #triggers == 0 then
-        L.UI.Label(box, L.Text.HINT_NO_TRIGGERS, nil)
+    -- input: the filter text
+    -- output: nothing
+    -- Refills the rows in place, so the box keeps its focus.
+    function ApplyFilter(text)
+        state.triggerFilter = text
+        list:ReleaseChildren()
+        FillList()
+        scroll:DoLayout()
     end
+
+    -- It filters as you type, so it needs no Okay button. A dropped spell or
+    -- item sets the text without a text change and only fires Enter, which
+    -- is why Enter filters too.
+    filter:DisableButton(true)
+    filter:SetCallback("OnTextChanged", Safe(function(_, _, text)
+        ApplyFilter(text)
+    end))
+    FillList()
 
     -- Limits that apply to every trigger, whatever its channel.
     local settings = L.Db.Settings()
@@ -882,7 +936,7 @@ function L.Window.Open(tab)
 
     window = L.UI.Window(L.Text.ADDON_NAME, WIDTH, HEIGHT, "SpeakEasyWindow", L.Db.Settings().window, function()
         window, tabs, dragLabel = nil, nil, nil
-        state.sceneFilter = ""
+        state.sceneFilter, state.triggerFilter = "", ""
         if dragButton then
             dragButton:Hide()
             dragButton:ClearAllPoints()
